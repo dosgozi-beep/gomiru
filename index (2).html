@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ゴミル">
+<meta name="theme-color" content="#1a6610">
+<title>GOMIRU ゴミル</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<style>
+:root{
+  --g1:#1a6610;--g2:#34991e;--g3:#62cc3e;--g4:#b2ee98;--g5:#e8fde0;
+  --amber:#f59e0b;--coral:#ef5a28;--blue:#2577c8;--gold:#d97706;
+  --text:#122010;--sub:#426638;--bg:#f0fce8;--border:rgba(26,102,16,.12);--r:18px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;}
+body{font-family:'Nunito',sans-serif;background:var(--bg);}
+.device{width:100vw;height:100dvh;height:100vh;background:var(--bg);position:relative;display:flex;flex-direction:column;overflow:hidden;}
+.status-bar{background:var(--g1);color:#fff;font-size:11px;font-weight:800;padding:env(safe-area-inset-top,12px) 20px 8px;padding-top:max(env(safe-area-inset-top),12px);display:flex;justify-content:space-between;flex-shrink:0;z-index:1000;position:relative;}
+.screen{flex:1;overflow:hidden;position:relative;}
+.page{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;display:none;flex-direction:column;}
+.page.active{display:flex;}
+
+/* NAV */
+.bot-nav{background:#fff;border-top:1px solid var(--border);display:flex;flex-shrink:0;padding:6px 0 calc(14px + env(safe-area-inset-bottom,0px));position:relative;z-index:1000;}
+.ni{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;padding:4px 0;}
+.ni svg{width:22px;height:22px;fill:none;stroke:#ccc;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:.2s;}
+.ni span{font-size:9px;font-weight:800;color:#ccc;transition:.2s;}
+.ni.on svg{stroke:var(--g2);}
+.ni.on span{color:var(--g2);}
+.ni-dot{width:5px;height:5px;border-radius:50%;background:var(--coral);opacity:0;margin-top:-2px;}
+.ni-dot.show{opacity:1;}
+
+/* HOME */
+.home-hdr{background:linear-gradient(155deg,var(--g1),var(--g2));padding:16px 20px 16px;color:#fff;flex-shrink:0;}
+.home-top{display:flex;justify-content:space-between;align-items:flex-start;}
+.pt-pill{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);border-radius:22px;padding:5px 14px;font-size:12px;font-weight:900;margin-top:10px;display:inline-flex;align-items:center;gap:6px;}
+.pt-pill b{font-size:18px;}
+
+/* MAP */
+#map{width:100%;height:240px;z-index:1;flex-shrink:0;}
+.leaflet-container{font-family:'Nunito',sans-serif !important;}
+.map-controls{position:absolute;right:12px;bottom:4px;z-index:500;display:flex;flex-direction:column;gap:6px;}
+.map-fab{width:46px;height:46px;border-radius:50%;background:var(--g1);color:#fff;border:none;font-size:22px;cursor:pointer;box-shadow:0 4px 16px rgba(26,102,16,.45);display:flex;align-items:center;justify-content:center;font-weight:900;font-family:inherit;}
+.map-layer-btn{width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid var(--border);color:var(--sub);font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.12);}
+/* user count overlay on map */
+.map-user-overlay{position:absolute;top:10px;left:10px;z-index:500;background:rgba(255,255,255,.95);border-radius:14px;padding:8px 12px;box-shadow:0 2px 12px rgba(0,0,0,.15);min-width:120px;}
+.muo-top{display:flex;align-items:center;gap:6px;}
+.muo-icon{width:24px;height:24px;background:var(--g5);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;}
+.muo-count{font-size:16px;font-weight:900;color:var(--g1);}
+.muo-label{font-size:9px;font-weight:800;color:var(--sub);}
+.muo-prog-wrap{background:#e5e5e5;border-radius:20px;height:4px;margin-top:5px;overflow:hidden;}
+.muo-prog-fill{height:100%;background:linear-gradient(90deg,var(--g2),var(--g3));border-radius:20px;transition:.6s;}
+.muo-next{font-size:9px;font-weight:700;color:var(--sub);margin-top:3px;}
+/* radius flash animation */
+@keyframes radiusExpand{0%{stroke-opacity:.8;stroke-width:4}100%{stroke-opacity:0;stroke-width:12}}
+.map-legend-bar{padding:7px 12px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap;}
+.leg{display:flex;align-items:center;gap:4px;font-size:10px;font-weight:800;color:var(--sub);}
+.leg-dot{width:8px;height:8px;border-radius:50%;}
+/* invite expand banner */
+.expand-bar{margin:0 12px 8px;background:linear-gradient(135deg,#f0fce8,#e0f8d0);border:1.5px solid var(--g4);border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.expand-bar .eb-info{flex:1;}
+.expand-bar .eb-title{font-size:12px;font-weight:900;color:var(--g1);}
+.expand-bar .eb-sub{font-size:10px;color:var(--sub);font-weight:700;margin-top:2px;}
+.expand-bar .eb-radius{font-size:11px;font-weight:900;color:var(--g2);margin-top:3px;}
+.invite-btn{background:var(--g1);color:#fff;border:none;border-radius:12px;padding:7px 12px;font-size:11px;font-weight:900;font-family:inherit;cursor:pointer;white-space:nowrap;flex-shrink:0;}
+.map-stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 12px;flex-shrink:0;}
+.scard{background:#fff;border-radius:14px;padding:8px;text-align:center;border:1px solid var(--border);}
+.scard b{display:block;font-size:19px;font-weight:900;color:var(--g1);}
+.scard span{font-size:9px;font-weight:700;color:var(--sub);}
+.mascot-msg{margin:0 12px 8px;background:var(--g5);border:1px solid var(--g4);border-radius:16px;padding:9px 12px;display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.mascot-msg p{font-size:11px;color:var(--sub);font-weight:700;flex:1;line-height:1.4;}
+.king-notice{margin:0 12px 8px;background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1.5px solid #f59e0b;border-radius:16px;padding:9px 14px;display:none;align-items:center;gap:10px;cursor:pointer;}
+
+/* REPORT */
+.rpt-hdr{background:var(--g1);padding:13px 18px;display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.back-btn{background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:10px;width:30px;height:30px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit;}
+.steps-bar{padding:12px 16px 8px;flex-shrink:0;}
+.steps-row{display:flex;align-items:center;}
+.st{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;flex-shrink:0;}
+.st.done{background:var(--g2);color:#fff;}
+.st.cur{background:var(--g1);color:#fff;box-shadow:0 0 0 4px var(--g4);}
+.st.todo{background:#e5e5e5;color:#aaa;}
+.sl{flex:1;height:3px;background:#e5e5e5;}
+.sl.done{background:var(--g2);}
+.steps-labels{display:flex;justify-content:space-between;margin-top:5px;font-size:10px;font-weight:700;color:var(--sub);padding:0 2px;}
+.sec{padding:10px 14px;}
+.lbl{font-size:11px;font-weight:800;color:var(--sub);margin-bottom:6px;}
+.photo-drop{background:var(--g5);border:2.5px dashed var(--g3);border-radius:var(--r);min-height:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;cursor:pointer;transition:.2s;}
+.type-choose{display:flex;gap:8px;margin-top:10px;}
+.type-btn{flex:1;border-radius:14px;padding:10px 6px;text-align:center;cursor:pointer;border:2px solid var(--border);background:#fff;transition:.15s;}
+.type-btn.primary.sel{background:var(--g1);border-color:var(--g1);}
+.type-btn.sel{border-color:var(--g2);background:var(--g5);}
+.ai-card{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:12px;}
+.ai-tag{background:#dbeafe;color:var(--blue);border-radius:8px;padding:2px 8px;font-size:10px;font-weight:800;}
+.pt-opts{display:flex;gap:6px;margin-top:8px;}
+.pt-o{flex:1;border:2px solid var(--border);border-radius:12px;padding:7px 4px;text-align:center;cursor:pointer;transition:.15s;}
+.pt-o.sel{border-color:var(--g2);background:var(--g5);}
+.pt-o .pn{font-size:21px;font-weight:900;}
+.pt-o .pl{font-size:9px;font-weight:700;color:var(--sub);margin-top:2px;line-height:1.3;}
+.submit-btn{background:var(--g1);color:#fff;border:none;border-radius:var(--r);padding:14px;font-size:15px;font-weight:900;font-family:inherit;cursor:pointer;width:100%;margin-top:10px;}
+.success-overlay{position:absolute;inset:0;background:rgba(26,102,16,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:100;opacity:0;pointer-events:none;transition:.3s;}
+.success-overlay.show{opacity:1;pointer-events:all;}
+.success-overlay .big-icon{font-size:64px;animation:pop .4s cubic-bezier(.36,.07,.19,.97);}
+@keyframes pop{0%{transform:scale(0)}70%{transform:scale(1.2)}100%{transform:scale(1)}}
+.pt-badge{background:#fff;color:var(--g1);border-radius:20px;padding:6px 20px;font-size:18px;font-weight:900;}
+.evo-flash{position:absolute;inset:0;background:radial-gradient(circle,rgba(255,255,255,.8) 0%,transparent 70%);z-index:50;opacity:0;pointer-events:none;transition:.5s;}
+.evo-flash.show{opacity:1;}
+
+/* PROFILE */
+.prof-hdr{background:linear-gradient(155deg,var(--g1),var(--g2));padding:18px 20px 22px;color:#fff;text-align:center;flex-shrink:0;}
+.chara-ring{width:88px;height:88px;background:rgba(255,255,255,.15);border-radius:50%;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;border:3px solid rgba(255,255,255,.4);}
+.prog-bar{background:rgba(255,255,255,.2);border-radius:20px;height:8px;margin:10px 0 4px;overflow:hidden;}
+.prog-fill{height:100%;background:#fff;border-radius:20px;transition:.6s;}
+.king-badge-btn{display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#92400e,#d97706);border-radius:20px;padding:5px 16px;margin-top:8px;font-size:12px;font-weight:900;color:#fff;cursor:pointer;border:none;font-family:inherit;animation:kingpulse 3s infinite;}
+@keyframes kingpulse{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,.5)}50%{box-shadow:0 0 14px 4px rgba(245,158,11,.4)}}
+.evo-section{padding:10px 14px 6px;}
+.evo-title{font-size:11px;font-weight:800;color:var(--sub);margin-bottom:8px;}
+.evo-row{display:flex;align-items:center;gap:3px;}
+.evo-item{flex:1;text-align:center;}
+.evo-face{width:50px;height:50px;background:var(--g5);border-radius:50%;margin:0 auto 3px;display:flex;align-items:center;justify-content:center;border:2px solid var(--g4);transition:.2s;}
+.evo-face.cur{border-color:var(--g2);box-shadow:0 0 0 3px var(--g4);}
+.evo-face.locked{opacity:.3;filter:grayscale(1);border-color:#ddd;}
+.evo-arr{color:#ccc;font-size:13px;flex-shrink:0;}
+.evo-lbl{font-size:8px;font-weight:800;color:var(--sub);line-height:1.3;}
+.evo-lbl.cur{color:var(--g1);}
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 14px 10px;}
+.stat-box{background:#fff;border-radius:14px;padding:9px;text-align:center;border:1px solid var(--border);}
+.stat-box b{display:block;font-size:19px;font-weight:900;color:var(--g1);}
+.stat-box span{font-size:9px;font-weight:700;color:var(--sub);}
+.badge-sec{padding:0 14px 10px;}
+.badge-title{font-size:11px;font-weight:800;color:var(--sub);margin-bottom:6px;}
+.badge-wrap{display:flex;flex-wrap:wrap;gap:5px;}
+.bchip{background:var(--g5);border:1px solid var(--g4);border-radius:20px;padding:3px 10px;font-size:10px;font-weight:800;color:var(--g1);}
+.bchip.locked{background:#f0f0f0;border-color:#e0e0e0;color:#bbb;}
+.coupon-sec{padding:0 14px 20px;}
+.coupon-card{background:#fff;border:1px solid var(--border);border-radius:16px;padding:12px 14px;display:flex;align-items:center;gap:10px;}
+.use-btn{margin-left:auto;background:var(--g1);color:#fff;border:none;border-radius:10px;padding:6px 12px;font-size:11px;font-weight:800;font-family:inherit;cursor:pointer;}
+
+/* KING PAGE */
+.king-hdr{background:linear-gradient(135deg,#78350f,#d97706,#fbbf24);padding:18px 20px 22px;color:#fff;flex-shrink:0;}
+.crown-ring{width:68px;height:68px;background:rgba(255,255,255,.2);border-radius:50%;display:flex;align-items:center;justify-content:center;border:3px solid rgba(255,255,255,.4);margin-bottom:6px;}
+.rule-card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:flex-start;gap:10px;}
+.rule-card.mine{border-color:var(--gold);background:#fffdf5;}
+.rule-icon{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;}
+.rule-active-badge{background:#d1fae5;color:#065f46;border-radius:20px;padding:2px 7px;font-size:9px;font-weight:800;}
+.add-rule-btn{background:linear-gradient(135deg,#78350f,#d97706);color:#fff;border:none;border-radius:var(--r);padding:14px;font-size:14px;font-weight:900;font-family:inherit;cursor:pointer;width:calc(100% - 28px);margin:0 14px 14px;display:block;}
+.locked-king{padding:28px 18px;text-align:center;}
+.locked-prog{background:var(--g5);border:1px solid var(--g4);border-radius:16px;padding:14px;margin-top:14px;text-align:left;}
+
+/* EVENT */
+.ev-hdr{background:var(--g1);padding:13px 18px;flex-shrink:0;}
+.ev-big{margin:12px 12px 0;background:#fff;border-radius:var(--r);overflow:hidden;border:1px solid var(--border);}
+.ev-banner{background:linear-gradient(135deg,var(--g1),var(--g2));padding:14px 16px;color:#fff;}
+.ev-live{background:rgba(255,255,255,.25);border-radius:20px;padding:3px 10px;font-size:10px;font-weight:800;animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.5}}
+.ev-body{padding:12px 14px;}
+.ev-reward{background:var(--g5);border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;gap:10px;align-items:center;}
+.join-btn{background:var(--g1);color:#fff;border:none;border-radius:14px;padding:12px;font-size:14px;font-weight:900;font-family:inherit;cursor:pointer;width:100%;margin-top:8px;}
+.join-btn.joined{background:#e8e8e8;color:#aaa;cursor:default;}
+.upcoming{padding:10px 12px 20px;}
+.up-item{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;border:1px solid var(--border);padding:9px 12px;margin-bottom:6px;}
+.up-badge{width:38px;height:38px;background:var(--g5);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.king-rule-ev{background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1px solid #f59e0b;border-radius:14px;padding:11px 12px;margin-bottom:6px;display:flex;gap:10px;align-items:flex-start;}
+
+/* GROUP */
+.grp-hdr{background:var(--g1);padding:13px 18px;flex-shrink:0;}
+.rank-tabs{display:flex;background:#fff;border-bottom:1px solid var(--border);flex-shrink:0;}
+.rtab{flex:1;padding:10px;text-align:center;font-size:12px;font-weight:800;color:var(--sub);cursor:pointer;border-bottom:2.5px solid transparent;}
+.rtab.on{color:var(--g1);border-bottom-color:var(--g2);}
+.rank-content{display:none;padding:0 12px 20px;}
+.rank-content.on{display:block;}
+.my-group{background:var(--g5);border:1.5px solid var(--g4);border-radius:var(--r);padding:13px;margin:10px 0 8px;}
+.mg-top{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.mg-avatar{width:38px;height:38px;background:var(--g2);border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:18px;}
+.challenge-box{background:linear-gradient(135deg,var(--g1),var(--g2));border-radius:14px;padding:12px;color:#fff;margin-bottom:10px;}
+.ch-prog{background:rgba(255,255,255,.2);border-radius:20px;height:7px;margin:8px 0 3px;overflow:hidden;}
+.ch-fill{height:100%;background:#fff;border-radius:20px;}
+.rank-item{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;border:1px solid var(--border);padding:9px 12px;margin-bottom:5px;}
+.rank-item.me{border-color:var(--g2);background:var(--g5);}
+.rank-num{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;flex-shrink:0;}
+.rank-pt{font-size:14px;font-weight:900;color:var(--g1);}
+.new-grp-btn{background:#fff;border:1.5px solid var(--g2);color:var(--g1);border-radius:14px;padding:11px;font-size:13px;font-weight:900;font-family:inherit;cursor:pointer;width:100%;margin-bottom:4px;}
+
+/* MODAL */
+.modal-bg{position:absolute;inset:0;background:rgba(0,0,0,.5);z-index:2000;display:none;align-items:flex-end;}
+.modal-bg.show{display:flex;}
+.modal{background:#fff;border-radius:28px 28px 0 0;padding:18px;width:100%;max-height:88%;overflow-y:auto;}
+.modal-close{float:right;background:var(--g5);border:none;border-radius:50%;width:30px;height:30px;font-size:16px;cursor:pointer;font-family:inherit;}
+.modal-title{font-size:17px;font-weight:900;color:var(--text);margin-bottom:3px;}
+.modal-sub{font-size:12px;color:var(--sub);font-weight:600;margin-bottom:12px;line-height:1.5;}
+.form-group{margin-bottom:10px;}
+.form-label{font-size:11px;font-weight:800;color:var(--sub);margin-bottom:4px;display:block;}
+.form-input{width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:12px;font-size:14px;font-family:inherit;outline:none;}
+.form-input:focus{border-color:var(--g2);}
+textarea.form-input{resize:none;height:68px;}
+select.form-input{background:#fff;}
+.king-submit{background:linear-gradient(135deg,#78350f,#d97706);color:#fff;border:none;border-radius:var(--r);padding:13px;font-size:14px;font-weight:900;font-family:inherit;cursor:pointer;width:100%;margin-top:4px;}
+.rule-preview{background:#fffbeb;border:1.5px solid #f59e0b;border-radius:14px;padding:11px;margin-top:10px;}
+.evolution-modal{background:linear-gradient(155deg,var(--g1),var(--g2));border-radius:28px 28px 0 0;padding:28px 20px;width:100%;text-align:center;color:#fff;}
+
+/* TOAST */
+.toast{position:absolute;top:66px;left:50%;transform:translateX(-50%) translateY(-10px);background:var(--g1);color:#fff;border-radius:22px;padding:9px 18px;font-size:12px;font-weight:800;white-space:nowrap;z-index:3000;opacity:0;transition:.3s;pointer-events:none;max-width:340px;text-align:center;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+.toast.king{background:linear-gradient(135deg,#78350f,#d97706);}
+.toast.expand{background:linear-gradient(135deg,#0f5f1a,#34991e);font-size:13px;}
+</style>
+</head>
+<body>
+<div class="device">
+  <div class="status-bar"><span>GOMIRU</span><span id="cur-time">9:41</span></div>
+  <div class="screen">
+    <div class="toast" id="toast"></div>
+    <div class="evo-flash" id="evo-flash"></div>
+
+    <!-- ===== HOME ===== -->
+    <div class="page active" id="pg-home">
+      <div class="home-hdr">
+        <div class="home-top">
+          <div>
+            <div style="font-size:11px;opacity:.75;font-weight:700;">おかえり、たかし！</div>
+            <div style="font-size:19px;font-weight:900;margin-top:2px;line-height:1.2;">今日も一緒に<br>高崎をキレイに🌿</div>
+          </div>
+          <div id="home-chara" style="margin-top:2px;cursor:pointer;" onclick="goPage('profile')"></div>
+        </div>
+        <div class="pt-pill">⭐ <b id="home-pt">12</b> pt</div>
+      </div>
+
+      <!-- REAL MAP -->
+      <div style="position:relative;flex-shrink:0;">
+        <div id="map"></div>
+
+        <!-- user count overlay (top-left) -->
+        <div class="map-user-overlay">
+          <div class="muo-top">
+            <div class="muo-icon">👥</div>
+            <div>
+              <div class="muo-count"><span id="ov-user-count">8</span>人</div>
+              <div class="muo-label">参加ユーザー</div>
+            </div>
+          </div>
+          <div class="muo-prog-wrap">
+            <div class="muo-prog-fill" id="ov-prog-fill" style="width:40%;"></div>
+          </div>
+          <div class="muo-next" id="ov-next-label">あと2人で範囲拡大 🔓</div>
+        </div>
+
+        <div class="map-controls">
+          <button class="map-fab" onclick="goPage('report')" title="ゴミをレポート">+</button>
+          <button class="map-layer-btn" onclick="toggleHeat()" id="heat-btn" title="ヒートマップ">🔥</button>
+          <button class="map-layer-btn" onclick="flyToUniv()" title="大学に戻る">🏫</button>
+        </div>
+      </div>
+
+      <div class="map-legend-bar">
+        <div class="leg"><span class="leg-dot" style="background:#ef5a28;"></span>未回収</div>
+        <div class="leg"><span class="leg-dot" style="background:#34991e;"></span>回収済み</div>
+        <div class="leg"><span class="leg-dot" style="background:#aaa;border:1.5px dashed #999;"></span>範囲外</div>
+        <div class="leg"><div style="width:12px;height:7px;background:rgba(239,90,40,.35);border-radius:2px;"></div>多発</div>
+        <div style="margin-left:auto;font-size:9px;font-weight:700;color:var(--sub);" id="radius-label">範囲: <b id="radius-val" style="color:var(--g1);">160m</b></div>
+      </div>
+
+      <!-- expand banner -->
+      <div class="expand-bar">
+        <div class="eb-info">
+          <div class="eb-title">👥 仲間を増やして範囲を広げよう！</div>
+          <div class="eb-sub">ユーザーが増えるほどゴミ拾いできる範囲が広がる</div>
+          <div class="eb-radius">現在の範囲: <span id="eb-radius-text">160m</span> ／ 次: <span id="eb-next-text">10人で 190m</span></div>
+        </div>
+        <button class="invite-btn" onclick="inviteUser()">友達を招待 +</button>
+      </div>
+
+      <div class="map-stats-row">
+        <div class="scard"><b id="pin-count">4</b><span>未回収ピン</span></div>
+        <div class="scard"><b style="color:var(--amber)" id="month-pt">12</b><span>今月のpt</span></div>
+        <div class="scard"><b style="color:var(--blue)" id="user-count-card">8</b><span>参加ユーザー</span></div>
+      </div>
+
+      <div class="mascot-msg">
+        <div id="home-mascot" style="flex-shrink:0;"></div>
+        <p id="mascot-text">大学北口付近に新しいピンがあるよ！<br>マップから確認して拾いに行こう🌿</p>
+      </div>
+
+      <div class="king-notice" id="king-notice" onclick="goPage('king')">
+        <span style="font-size:22px;">👑</span>
+        <div style="flex:1;">
+          <div style="font-size:12px;font-weight:900;color:#92400e;">王の特権が解除された！</div>
+          <div style="font-size:11px;color:#d97706;font-weight:700;">ルール追加ページを開く →</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== REPORT ===== -->
+    <div class="page" id="pg-report">
+      <div class="rpt-hdr">
+        <button class="back-btn" onclick="goPage('home')">←</button>
+        <h2 style="color:#fff;font-size:16px;font-weight:900;">ゴミをレポート / 拾う</h2>
+      </div>
+      <div style="overflow-y:auto;flex:1;display:flex;flex-direction:column;">
+
+        <!-- mini map in report -->
+        <div id="report-map" style="height:130px;flex-shrink:0;"></div>
+
+        <div class="steps-bar">
+          <div class="steps-row">
+            <div class="st done">①</div><div class="sl done"></div>
+            <div class="st cur">②</div><div class="sl"></div>
+            <div class="st todo">③</div>
+          </div>
+          <div class="steps-labels">
+            <span style="color:var(--g2);">場所 ✓</span>
+            <span style="color:var(--g1);font-weight:900;">📸 写真撮影</span>
+            <span>確定</span>
+          </div>
+        </div>
+
+        <div class="sec">
+          <div class="lbl">📍 現在地（マップで確認）</div>
+          <div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:9px 12px;font-size:12px;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+            <span style="font-size:15px;">📍</span> 上並榎町 1300（高崎経済大学 北口付近）
+          </div>
+          <div class="lbl">📷 ゴミの写真</div>
+          <div class="photo-drop" id="photo-area" onclick="simulatePhoto()">
+            <span style="font-size:32px;">📷</span>
+            <p style="font-size:13px;font-weight:700;color:var(--sub);">タップして撮影する</p>
+          </div>
+          <div class="type-choose">
+            <div class="type-btn sel" id="tb-report" onclick="selectType('report')">
+              <div style="font-size:18px;">🚮</div>
+              <div style="font-size:11px;font-weight:800;color:var(--sub);margin-top:3px;">発見レポート</div>
+              <div style="font-size:10px;color:var(--sub);opacity:.75;">＋0.5pt</div>
+            </div>
+            <div class="type-btn primary sel" id="tb-clean" onclick="selectType('clean')">
+              <div style="font-size:18px;">🌿</div>
+              <div style="font-size:11px;font-weight:800;color:#fff;margin-top:3px;">拾って報告</div>
+              <div style="font-size:10px;color:rgba(255,255,255,.8);">1〜3pt</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec" style="padding-top:0;" id="ai-section">
+          <div class="ai-card">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">
+              <span class="ai-tag">🤖 AI判定</span>
+              <span style="font-size:11px;color:var(--sub);">ゴミの量を自動判定</span>
+            </div>
+            <div class="pt-opts">
+              <div class="pt-o" id="po1" onclick="selectPt(1)"><div class="pn" style="color:#5a9e20;">1</div><div style="font-size:10px;color:var(--sub);">pt</div><div class="pl">少し<br>頑張った</div></div>
+              <div class="pt-o sel" id="po2" onclick="selectPt(2)"><div class="pn" style="color:var(--amber);">2</div><div style="font-size:10px;color:var(--sub);">pt</div><div class="pl">だいぶ<br>頑張った</div></div>
+              <div class="pt-o" id="po3" onclick="selectPt(3)"><div class="pn" style="color:var(--coral);">3</div><div style="font-size:10px;color:var(--sub);">pt</div><div class="pl">すごすぎ<br>る！</div></div>
+            </div>
+            <div style="font-size:10px;color:var(--sub);margin-top:7px;font-weight:600;" id="ai-comment">AIが「だいぶ頑張った（2pt）」と判定。変更もできます。</div>
+          </div>
+          <button class="submit-btn" onclick="submitReport()">✅ 送信してポイントをもらう！</button>
+        </div>
+      </div>
+      <div class="success-overlay" id="success-overlay">
+        <div class="big-icon" id="success-icon">🎉</div>
+        <h2 style="color:#fff;font-size:22px;" id="success-title">ありがとう！</h2>
+        <p style="color:rgba(255,255,255,.85);font-size:14px;font-weight:700;" id="success-msg">高崎がキレイになったよ🌿</p>
+        <div class="pt-badge" id="success-pt">＋2pt 獲得！</div>
+        <div id="evo-notice" style="color:#fff;font-size:14px;font-weight:900;opacity:0;transition:.6s;text-align:center;padding:0 20px;line-height:1.5;"></div>
+        <button onclick="afterSubmit()" style="background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.5);color:#fff;border-radius:14px;padding:11px 26px;font-size:14px;font-weight:900;font-family:inherit;cursor:pointer;margin-top:4px;">閉じる</button>
+      </div>
+    </div>
+
+    <!-- ===== PROFILE ===== -->
+    <div class="page" id="pg-profile">
+      <div style="overflow-y:auto;flex:1;display:flex;flex-direction:column;">
+        <div class="prof-hdr">
+          <div class="chara-ring" id="prof-chara"></div>
+          <div style="font-size:19px;font-weight:900;" id="prof-cname"></div>
+          <div style="font-size:12px;opacity:.8;font-weight:700;margin-top:2px;" id="prof-lv"></div>
+          <div class="prog-bar"><div class="prog-fill" id="prof-prog"></div></div>
+          <div style="font-size:11px;opacity:.75;font-weight:700;" id="prof-prog-lbl"></div>
+          <div id="king-btn-wrap" style="display:none;">
+            <button class="king-badge-btn" onclick="goPage('king')">👑 王の特権を使う</button>
+          </div>
+        </div>
+        <div class="evo-section">
+          <div class="evo-title">進化ルート — 名前が変わる！</div>
+          <div class="evo-row" id="evo-row"></div>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-box"><b id="total-pt">12</b><span>累計pt</span></div>
+          <div class="stat-box"><b style="color:var(--amber)" id="clean-count">7</b><span>拾った回数</span></div>
+          <div class="stat-box"><b style="color:var(--blue)" id="report-count">5</b><span>レポート数</span></div>
+        </div>
+        <div class="badge-sec">
+          <div class="badge-title">獲得バッジ</div>
+          <div class="badge-wrap" id="badge-wrap">
+            <span class="bchip">🌱 初回参加</span><span class="bchip">📸 初レポート</span><span class="bchip">🔥 3日連続</span>
+            <span class="bchip locked" id="b10">🏆 10回達成</span>
+            <span class="bchip locked" id="blv2">⚔ ゴミルン到達</span>
+            <span class="bchip locked" id="blv3">🌟 ゴミルード到達</span>
+            <span class="bchip locked" id="blv4">👑 ゴミルキング到達</span>
+          </div>
+        </div>
+        <div class="coupon-sec">
+          <div class="badge-title">🎟 クーポン残高</div>
+          <div class="coupon-card">
+            <span style="font-size:24px;">☕</span>
+            <div><div style="font-size:12px;font-weight:800;color:var(--text);">Coffee Tetsugaku 10%オフ</div><div style="font-size:10px;color:var(--sub);font-weight:600;margin-top:2px;">有効期限：2026年5月末</div></div>
+            <button class="use-btn" onclick="showToast('クーポンを表示しました！')">使う</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== KING ===== -->
+    <div class="page" id="pg-king">
+      <div style="overflow-y:auto;flex:1;display:flex;flex-direction:column;">
+        <div class="king-hdr">
+          <button onclick="goPage('profile')" style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:10px;width:28px;height:28px;font-size:15px;cursor:pointer;font-family:inherit;margin-bottom:8px;">←</button>
+          <div class="crown-ring" id="king-chara"></div>
+          <h2 style="font-size:19px;font-weight:900;">👑 王の特権ページ</h2>
+          <p style="font-size:12px;opacity:.85;font-weight:700;margin-top:4px;line-height:1.5;">ゴミルキングだけの力。<br>新しいルールを作ってゴミルをもっと面白くしよう！</p>
+        </div>
+        <div id="king-locked" class="locked-king">
+          <div style="font-size:48px;margin-bottom:10px;">🔒</div>
+          <h3 style="font-size:17px;font-weight:900;color:var(--text);margin-bottom:8px;">まだ王ではない…</h3>
+          <p style="font-size:13px;color:var(--sub);font-weight:600;line-height:1.6;">100ptに到達すると<br><b>ゴミルキング</b>に進化し<br>「ルール追加」の特権が解放されます！</p>
+          <div class="locked-prog">
+            <div style="font-size:11px;font-weight:800;color:var(--sub);margin-bottom:6px;">現在の進捗</div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:900;color:var(--text);margin-bottom:6px;">
+              <span id="king-pt-now">12pt</span><span style="color:var(--sub);">目標 100pt</span>
+            </div>
+            <div style="background:#e5e5e5;border-radius:20px;height:8px;overflow:hidden;">
+              <div id="king-prog-fill" style="height:100%;background:linear-gradient(90deg,var(--g2),var(--g3));border-radius:20px;transition:.5s;"></div>
+            </div>
+            <div style="font-size:12px;font-weight:700;color:var(--sub);margin-top:6px;" id="king-remain">あと88pt！</div>
+          </div>
+          <button onclick="debugKing()" style="background:var(--g5);border:1.5px solid var(--g4);color:var(--g1);border-radius:14px;padding:10px;font-size:12px;font-weight:800;font-family:inherit;cursor:pointer;width:100%;margin-top:14px;">⚡ デモ用: ポイントを一気に追加して進化を体験</button>
+        </div>
+        <div id="king-unlocked" style="display:none;">
+          <div style="padding:12px 14px 4px;font-size:12px;font-weight:800;color:var(--sub);">有効なルール（<span id="rule-count">2</span>件）</div>
+          <div style="padding:0 14px;" id="rules-list"></div>
+          <button class="add-rule-btn" onclick="showModal('rule-modal')">✨ 新しいルールを追加する</button>
+          <div style="padding:0 14px 20px;">
+            <div style="font-size:11px;font-weight:800;color:var(--sub);margin-bottom:8px;">過去のルール</div>
+            <div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:11px 12px;display:flex;gap:10px;">
+              <span style="font-size:20px;">🌸</span>
+              <div>
+                <div style="font-size:12px;font-weight:800;color:var(--text);">花見エリア重点清掃ルール</div>
+                <div style="font-size:10px;color:var(--sub);margin-top:2px;">城址公園周辺で拾うと+1ptボーナス</div>
+                <div style="font-size:10px;color:#aaa;margin-top:2px;">2026年3月に制定 ／ 期限切れ</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== EVENT ===== -->
+    <div class="page" id="pg-event">
+      <div style="overflow-y:auto;flex:1;display:flex;flex-direction:column;">
+        <div class="ev-hdr"><h2 style="font-size:17px;font-weight:900;color:#fff;">🎉 イベント</h2><p style="font-size:11px;color:rgba(255,255,255,.75);font-weight:700;margin-top:2px;">2026年4月 — 開催中</p></div>
+        <div class="ev-big">
+          <div class="ev-banner">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+              <div><div style="font-size:15px;font-weight:900;">🌸 新歓クリーン2026</div><div style="font-size:11px;opacity:.8;font-weight:700;margin-top:2px;">4月14日〜4月30日</div></div>
+              <div class="ev-live">🔴 開催中</div>
+            </div>
+          </div>
+          <div class="ev-body">
+            <p style="font-size:12px;color:var(--sub);font-weight:600;line-height:1.6;">新入生歓迎×花見シーズンの対策。今月の拾いポイントが2倍！新入生は初回+5ptボーナスも。</p>
+            <div class="ev-reward"><span style="font-size:22px;">⭐</span><div><div style="font-size:13px;font-weight:800;color:var(--g1);">今月のポイント 2倍！</div><div style="font-size:11px;color:var(--sub);font-weight:600;">新入生ボーナス +5pt</div></div></div>
+            <div style="display:flex;gap:14px;font-size:11px;font-weight:700;color:var(--sub);">
+              <div>👤 参加者 <b id="ev-count" style="color:var(--g1);">142</b>人</div>
+              <div>🗑 回収量 <b style="color:var(--g1);">87袋</b></div>
+            </div>
+            <button class="join-btn" id="join-btn" onclick="joinEvent()">参加する！</button>
+          </div>
+        </div>
+        <div class="upcoming">
+          <div style="font-size:11px;font-weight:800;color:var(--sub);margin-bottom:8px;">👑 王のルールによる特別イベント</div>
+          <div id="king-events-list"><div style="font-size:12px;color:var(--sub);font-weight:600;margin-bottom:8px;">王のルールがまだ制定されていません。</div></div>
+          <div style="font-size:11px;font-weight:800;color:var(--sub);margin:6px 0 8px;">次回以降の定例イベント</div>
+          <div class="up-item"><div class="up-badge"><div style="font-size:8px;font-weight:800;color:var(--g1);">5月</div><div style="font-size:13px;font-weight:900;color:var(--g1);">GW</div></div><div><div style="font-size:12px;font-weight:800;color:var(--text);">🌿 GWゴミ作戦</div><div style="font-size:10px;color:var(--sub);font-weight:600;">5/3〜5/6 ／ ポイント1.5倍</div></div></div>
+          <div class="up-item"><div class="up-badge"><div style="font-size:8px;font-weight:800;color:var(--g1);">11月</div><div style="font-size:12px;font-weight:900;color:var(--g1);">GOミ</div></div><div><div style="font-size:12px;font-weight:800;color:var(--text);">🏆 GOミル杯2026</div><div style="font-size:10px;color:var(--sub);font-weight:600;">グループ対抗 年間最大戦</div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== GROUP ===== -->
+    <div class="page" id="pg-group">
+      <div class="grp-hdr"><h2 style="font-size:17px;font-weight:900;color:#fff;">👥 グループ</h2></div>
+      <div class="rank-tabs">
+        <div class="rtab on" onclick="switchTab('team',this)">ゼミ・サークル</div>
+        <div class="rtab" onclick="switchTab('solo',this)">個人ランキング</div>
+      </div>
+      <div style="overflow-y:auto;flex:1;">
+        <div class="rank-content on" id="tab-team">
+          <div class="my-group">
+            <div class="mg-top">
+              <div class="mg-avatar">🌿</div>
+              <div><div style="font-size:14px;font-weight:900;color:var(--text);">高経大 3年Bゼミ</div><div style="font-size:11px;color:var(--sub);font-weight:600;">5人参加 ／ 今月 <b style="color:var(--g1);">34pt</b></div></div>
+              <div style="margin-left:auto;background:var(--g1);color:#fff;border-radius:10px;padding:4px 10px;font-size:11px;font-weight:900;">3位🥉</div>
+            </div>
+            <div class="challenge-box">
+              <div style="font-size:10px;font-weight:800;opacity:.8;margin-bottom:3px;">🤖 今週のチャレンジ</div>
+              <div style="font-size:13px;font-weight:900;">チームで合計 10pt 達成せよ！<br><span style="font-size:11px;opacity:.8;">達成でメンバー全員 +2pt</span></div>
+              <div class="ch-prog"><div class="ch-fill" style="width:60%;"></div></div>
+              <div style="font-size:10px;opacity:.8;font-weight:700;">6pt ／ 10pt（あと4pt！）</div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <div style="flex:1;background:#fff;border-radius:10px;padding:8px;text-align:center;border:1px solid var(--border);"><div style="font-size:9px;font-weight:800;color:var(--sub);">メンバー</div><div style="font-size:15px;font-weight:900;color:var(--g1);">5人</div></div>
+              <div style="flex:1;background:#fff;border-radius:10px;padding:8px;text-align:center;border:1px solid var(--border);"><div style="font-size:9px;font-weight:800;color:var(--sub);">今月合計</div><div style="font-size:15px;font-weight:900;color:var(--g1);">34pt</div></div>
+              <div style="flex:1;background:#fff;border-radius:10px;padding:8px;text-align:center;border:1px solid var(--border);"><div style="font-size:9px;font-weight:800;color:var(--sub);">順位</div><div style="font-size:15px;font-weight:900;color:var(--coral);">3位</div></div>
+            </div>
+          </div>
+          <div style="font-size:11px;font-weight:800;color:var(--sub);margin-bottom:8px;">グループランキング（今月）</div>
+          <div class="rank-item"><div class="rank-num" style="background:#fef3c7;color:#d97706;">🥇</div><div style="flex:1;"><div style="font-size:13px;font-weight:800;color:var(--text);">経済学サークル ECONO</div><div style="font-size:10px;color:var(--sub);font-weight:600;">12人参加</div></div><div class="rank-pt">78pt</div></div>
+          <div class="rank-item"><div class="rank-num" style="background:#f1f5f9;color:#64748b;">🥈</div><div style="flex:1;"><div style="font-size:13px;font-weight:800;color:var(--text);">テニスサークル Ace</div><div style="font-size:10px;color:var(--sub);font-weight:600;">8人参加</div></div><div class="rank-pt">52pt</div></div>
+          <div class="rank-item me"><div class="rank-num" style="background:#fef2e0;color:#b45309;">🥉</div><div style="flex:1;"><div style="font-size:13px;font-weight:800;color:var(--text);">3年Bゼミ 🫵</div><div style="font-size:10px;color:var(--sub);font-weight:600;">5人参加</div></div><div class="rank-pt">34pt</div></div>
+          <div class="rank-item"><div class="rank-num" style="background:#f5f5f5;color:#888;font-size:11px;">4</div><div style="flex:1;"><div style="font-size:13px;font-weight:800;color:var(--text);">バスケ部</div><div style="font-size:10px;color:var(--sub);font-weight:600;">7人参加</div></div><div class="rank-pt">28pt</div></div>
+          <div class="rank-item"><div class="rank-num" style="background:#f5f5f5;color:#888;font-size:11px;">5</div><div style="flex:1;"><div style="font-size:13px;font-weight:800;color:var(--text);">2年Aゼミ</div><div style="font-size:10px;color:var(--sub);font-weight:600;">4人参加</div></div><div class="rank-pt">19pt</div></div>
+          <button class="new-grp-btn" onclick="showModal('grp-modal')" style="margin-top:8px;">＋ グループを作る / 参加する</button>
+        </div>
+        <div class="rank-content" id="tab-solo">
+          <div style="font-size:11px;font-weight:800;color:var(--sub);margin:10px 0 8px;">個人ランキング（今月）</div>
+          <div class="rank-item"><div class="rank-num" style="background:#fef3c7;color:#d97706;">🥇</div><div style="flex:1;"><div style="font-size:13px;font-weight:800;color:var(--text);">ゆうき</div><div style="font-size:10px;color:var(--sub);font-weight:600;">🌟 ゴミルード Lv.3</div></div><div class="rank-pt">31pt</div></div>
+          <div class="rank-item"><div class="rank-num" style="background:#f1f5f9;color:#64748b;">🥈</div><div style="flex:1;"><div style="font-size:13px;font-weight:800;color:var(--text);">あかり</div><div style="font-size:10px;color:var(--sub);font-weight:600;">⚔ ゴミルン Lv.2</div></div><div class="rank-pt">22pt</div></div>
+          <div class="rank-item"><div class="rank-num" style="background:#fef2e0;color:#b45309;">🥉</div><div style="flex:1;"><div style="font-size:13px;font-weight:800;color:var(--text);">りょう</div><div style="font-size:10px;color:var(--sub);font-weight:600;">⚔ ゴミルン Lv.2</div></div><div class="rank-pt">18pt</div></div>
+          <div class="rank-item me"><div class="rank-num" style="background:#f5f5f5;color:#888;font-size:11px;">4</div><div style="flex:1;"><div style="font-size:13px;font-weight:800;color:var(--text);">たかし 🫵</div><div style="font-size:10px;color:var(--sub);font-weight:600;" id="solo-my-sub">⚔ ゴミルン Lv.2</div></div><div class="rank-pt" id="solo-pt">12pt</div></div>
+          <div class="rank-item"><div class="rank-num" style="background:#f5f5f5;color:#888;font-size:11px;">5</div><div style="flex:1;"><div style="font-size:13px;font-weight:800;color:var(--text);">はるか</div><div style="font-size:10px;color:var(--sub);font-weight:600;">⚔ ゴミルン Lv.2</div></div><div class="rank-pt">10pt</div></div>
+          <div class="rank-item"><div class="rank-num" style="background:#f5f5f5;color:#888;font-size:11px;">6</div><div style="flex:1;"><div style="font-size:13px;font-weight:800;color:var(--text);">けんた</div><div style="font-size:10px;color:var(--sub);font-weight:600;">🌱 ゴミル Lv.1</div></div><div class="rank-pt">7pt</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODALS -->
+    <div class="modal-bg" id="pin-modal" onclick="closeModal('pin-modal')">
+      <div class="modal" onclick="event.stopPropagation()">
+        <button class="modal-close" onclick="closeModal('pin-modal')">×</button>
+        <div class="modal-title">🚮 ゴミ発見レポート</div>
+        <div class="modal-sub" id="pin-loc-text">高崎経済大学 北口付近</div>
+        <div style="background:var(--g5);border-radius:12px;padding:11px;margin-bottom:12px;">
+          <div style="font-size:11px;font-weight:700;color:var(--sub);" id="pin-detail">📸 空き缶・ペットボトル多数 ／ 15分前報告</div>
+        </div>
+        <button class="submit-btn" onclick="goClean()">🌿 このゴミを拾いに行く！</button>
+        <button onclick="closeModal('pin-modal')" style="background:none;border:none;color:var(--sub);font-size:13px;font-weight:700;width:100%;padding:10px;cursor:pointer;font-family:inherit;">閉じる</button>
+      </div>
+    </div>
+    <div class="modal-bg" id="grp-modal" onclick="closeModal('grp-modal')">
+      <div class="modal" onclick="event.stopPropagation()">
+        <button class="modal-close" onclick="closeModal('grp-modal')">×</button>
+        <div class="modal-title">グループに参加</div>
+        <div class="modal-sub">招待コードを入力するか、新しく作りましょう</div>
+        <div class="form-group"><label class="form-label">招待コード</label><input class="form-input" type="text" placeholder="例: GOMIRU-3B-ZEMI"></div>
+        <button class="submit-btn" onclick="joinGroup()">参加する</button>
+        <div style="text-align:center;margin:10px 0;font-size:11px;color:var(--sub);font-weight:700;">または</div>
+        <button onclick="createGroup()" style="background:#fff;border:1.5px solid var(--g2);color:var(--g1);border-radius:var(--r);padding:13px;font-size:14px;font-weight:900;font-family:inherit;cursor:pointer;width:100%;">✨ 新しいグループを作る</button>
+      </div>
+    </div>
+    <div class="modal-bg" id="rule-modal" onclick="closeModal('rule-modal')">
+      <div class="modal" onclick="event.stopPropagation()">
+        <button class="modal-close" onclick="closeModal('rule-modal')">×</button>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;"><span style="font-size:20px;">👑</span><div class="modal-title">新しいルールを追加</div></div>
+        <div class="modal-sub">あなたが作ったルールはすべてのユーザーに適用されます！</div>
+        <div class="form-group"><label class="form-label">ルールの種類</label>
+          <select class="form-input" id="rule-type" onchange="updatePreview()">
+            <option value="bonus">📍 エリアボーナス（特定の場所でポイント増加）</option>
+            <option value="time">⏰ 時間帯ボーナス（特定の時間帯でポイント増加）</option>
+            <option value="item">🗑 ゴミ種類ボーナス（特定のゴミでボーナス）</option>
+            <option value="event">🎯 特別ミッション（全ユーザーへの挑戦状）</option>
+            <option value="penalty">⚡ 禁止エリア（ゴミ捨て禁止ゾーン設定）</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">ルール名</label><input class="form-input" type="text" id="rule-name" placeholder="例: 駅前大掃除ウィーク" oninput="updatePreview()"></div>
+        <div class="form-group"><label class="form-label">詳細説明</label><textarea class="form-input" id="rule-desc" placeholder="例: 北高崎駅前エリアでゴミを拾うと通常の2倍ポイント！" oninput="updatePreview()"></textarea></div>
+        <div class="form-group"><label class="form-label">期間</label>
+          <select class="form-input" id="rule-period">
+            <option>今週のみ（7日間）</option><option>今月末まで</option><option>1ヶ月間</option><option>期限なし（王が解除するまで）</option>
+          </select>
+        </div>
+        <div class="rule-preview" id="rule-preview">
+          <div style="font-size:10px;font-weight:800;color:#92400e;margin-bottom:4px;">👑 プレビュー</div>
+          <div style="font-size:12px;font-weight:700;color:#92400e;" id="preview-name">ルール名を入力してください</div>
+          <div style="font-size:11px;color:#b45309;margin-top:2px;" id="preview-desc">説明を入力してください</div>
+        </div>
+        <button class="king-submit" onclick="addRule()">👑 このルールを全ユーザーに発令する！</button>
+      </div>
+    </div>
+    <div class="modal-bg" id="evo-modal" onclick="">
+      <div class="evolution-modal" onclick="event.stopPropagation()">
+        <div style="font-size:13px;font-weight:800;opacity:.8;margin-bottom:8px;animation:blink 1.5s infinite;">✨ 進化！ ✨</div>
+        <div id="evo-modal-face" style="display:flex;justify-content:center;margin-bottom:10px;"></div>
+        <div style="font-size:26px;font-weight:900;" id="evo-modal-name"></div>
+        <div style="font-size:13px;opacity:.85;font-weight:700;margin-top:4px;" id="evo-modal-lv"></div>
+        <div id="evo-modal-bonus" style="margin-top:12px;background:rgba(255,255,255,.15);border-radius:16px;padding:13px;display:none;">
+          <div style="font-size:11px;font-weight:900;margin-bottom:5px;">🎊 特典解放！</div>
+          <div style="font-size:13px;font-weight:800;line-height:1.5;" id="evo-modal-bonus-text"></div>
+        </div>
+        <button onclick="closeEvoModal()" style="background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.5);color:#fff;border-radius:14px;padding:11px 30px;font-size:14px;font-weight:900;font-family:inherit;cursor:pointer;margin-top:14px;">すごい！</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="bot-nav">
+    <div class="ni on" id="nav-home" onclick="goPage('home')">
+      <svg viewBox="0 0 24 24"><path d="M3 12L12 3l9 9"/><path d="M9 21V12h6v9"/></svg><span>ホーム</span>
+    </div>
+    <div class="ni" id="nav-report" onclick="goPage('report')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 3"/></svg><span>レポート</span>
+      <div class="ni-dot show"></div>
+    </div>
+    <div class="ni" id="nav-profile" onclick="goPage('profile')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg><span>マイページ</span>
+    </div>
+    <div class="ni" id="nav-event" onclick="goPage('event')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>イベント</span>
+    </div>
+    <div class="ni" id="nav-group" onclick="goPage('group')">
+      <svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="3"/><circle cx="15" cy="7" r="3"/><path d="M3 21c0-3.3 2.7-6 6-6h6c3.3 0 6 2.7 6 6"/></svg><span>グループ</span>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// ===== EVOLUTION DATA =====
+const EVO = [
+  {lv:1, name:'ゴミル',      pts:0,   col:'#b8ee90', icon:'🌱', bonusMsg:''},
+  {lv:2, name:'ゴミルン',    pts:10,  col:'#7ed45a', icon:'💪', bonusMsg:''},
+  {lv:3, name:'ゴミルード',  pts:30,  col:'#4caf2e', icon:'🌟', bonusMsg:''},
+  {lv:4, name:'ゴミルキング',pts:100, col:'#1a6610', icon:'👑', bonusMsg:'「王の特権」解放！\nルール追加ページが使えるようになった！\nゴミルキングとして高崎の清掃ルールを作れる！'},
+];
+
+const state = {
+  pt:12, cleanCount:7, reportCount:5, streak:2,
+  lvIdx:1, selectedPt:2, reportType:'clean',
+  userCount:8,
+  eventJoined:false, evCount:142, photoTaken:false,
+  rules:[
+    {type:'bonus', name:'北口エリアボーナス', desc:'高崎経大 北口周辺でゴミを拾うと+1ptボーナス！', period:'今月末まで', mine:true,  icon:'📍'},
+    {type:'time',  name:'早起きクリーン特典', desc:'午前7〜9時の活動はポイント1.5倍！朝の散歩がてらどうぞ。', period:'期限なし', mine:false, icon:'⏰'},
+  ],
+};
+
+function getEvoIdx(pt){ let i=0; EVO.forEach((e,j)=>{ if(pt>=e.pts) i=j; }); return i; }
+function curEvo(){ return EVO[state.lvIdx]; }
+
+// ===== CHARA SVG =====
+function charaSVG(ei, sz){
+  const s=sz||54; const col=EVO[Math.min(ei,3)].col;
+  const acc=[
+    '',
+    `<rect x="${s*.22}" y="${s*.32}" width="${s*.56}" height="${s*.13}" rx="${s*.065}" fill="#ef5a28" opacity=".92"/><rect x="${s*.22}" y="${s*.32}" width="${s*.56}" height="${s*.04}" rx="${s*.02}" fill="rgba(255,255,255,.35)"/>`,
+    `<path d="M${s*.18},${s*.4} L${s*.24},${s*.17} L${s*.36},${s*.28} L${s*.5},${s*.1} L${s*.64},${s*.28} L${s*.76},${s*.17} L${s*.82},${s*.4}Z" fill="#f59e0b" stroke="#d97706" stroke-width="${s*.012}"/><circle cx="${s*.5}" cy="${s*.1}" r="${s*.042}" fill="#ef5a28"/>`,
+    `<circle cx="${s*.5}" cy="${s*.22}" r="${s*.18}" fill="#FAEEDA" opacity=".5"/><path d="M${s*.14},${s*.4} L${s*.2},${s*.14} L${s*.33},${s*.26} L${s*.5},${s*.06} L${s*.67},${s*.26} L${s*.8},${s*.14} L${s*.86},${s*.4}Z" fill="#f59e0b" stroke="#d97706" stroke-width="${s*.015}"/><circle cx="${s*.5}" cy="${s*.06}" r="${s*.05}" fill="#ef5a28"/><circle cx="${s*.28}" cy="${s*.16}" r="${s*.038}" fill="#fcd34d"/><circle cx="${s*.72}" cy="${s*.16}" r="${s*.038}" fill="#fcd34d"/>`,
+  ][Math.min(ei,3)];
+  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="${s*.5}" cy="${s*.6}" r="${s*.36}" fill="${col}"/>
+    <circle cx="${s*.41}" cy="${s*.52}" r="${s*.1}" fill="white"/><circle cx="${s*.59}" cy="${s*.52}" r="${s*.1}" fill="white"/>
+    <circle cx="${s*.425}" cy="${s*.535}" r="${s*.046}" fill="#152810"/><circle cx="${s*.605}" cy="${s*.535}" r="${s*.046}" fill="#152810"/>
+    <circle cx="${s*.44}" cy="${s*.521}" r="${s*.019}" fill="white"/><circle cx="${s*.62}" cy="${s*.521}" r="${s*.019}" fill="white"/>
+    <path d="M${s*.38} ${s*.67} Q${s*.5} ${s*.75} ${s*.62} ${s*.67}" stroke="#152810" stroke-width="${s*.038}" fill="none" stroke-linecap="round"/>
+    <ellipse cx="${s*.33}" cy="${s*.64}" rx="${s*.1}" ry="${s*.063}" fill="${col}"/>
+    <ellipse cx="${s*.67}" cy="${s*.64}" rx="${s*.1}" ry="${s*.063}" fill="${col}"/>
+    ${acc}
+  </svg>`;
+}
+
+// ===== MAPS =====
+const UNIV = [36.35545, 139.00715];
+
+// All pins with dist (m) from UNIV — determines lock/unlock by radius
+const ALL_PINS = [
+  // Zone 1: 0-100m (always accessible)
+  {id:1,  pos:[36.35625, 139.00715], dist:88,  type:'red',   title:'正門前 歩道',             detail:'📸 空き缶・ペットボトル多数 ／ 10分前'},
+  {id:2,  pos:[36.35545, 139.00808], dist:82,  type:'red',   title:'東門そば 駐輪場',         detail:'📸 たばこ・缶類 ／ 25分前'},
+  {id:3,  pos:[36.35470, 139.00720], dist:83,  type:'green', title:'南側 通路 回収済み',       detail:'✅ たかし さんが回収 ／ 本日'},
+  // Zone 2: 100-220m
+  {id:4,  pos:[36.35700, 139.00715], dist:172, type:'red',   title:'北門前 環状線',           detail:'📸 コンビニ袋・食品ゴミ ／ 40分前'},
+  {id:5,  pos:[36.35545, 139.00530], dist:155, type:'red',   title:'西側 バス停付近',         detail:'📸 ビニール袋多数 ／ 1時間前'},
+  {id:6,  pos:[36.35700, 139.00615], dist:175, type:'green', title:'北西 駐輪場前 回収済み',   detail:'✅ はるか さんが回収 ／ 昨日'},
+  // Zone 3: 220-400m
+  {id:7,  pos:[36.35820, 139.00715], dist:308, type:'red',   title:'北 環状線 横断歩道',      detail:'📸 大量の空き缶 ／ 2時間前'},
+  {id:8,  pos:[36.35545, 139.01030], dist:276, type:'red',   title:'東側 公園前',             detail:'📸 公園まわりのゴミ ／ 昨日'},
+  {id:9,  pos:[36.35280, 139.00620], dist:320, type:'red',   title:'南西 交差点',             detail:'📸 タバコ・缶 多数 ／ 5時間前'},
+  // Zone 4: 400-650m
+  {id:10, pos:[36.35980, 139.00715], dist:480, type:'red',   title:'北 住宅街 路地',          detail:'📸 不法投棄ゴミ ／ 昨日'},
+  {id:11, pos:[36.35545, 139.01310], dist:525, type:'red',   title:'東 商業施設前',           detail:'📸 大量ゴミ ／ 2日前'},
+  {id:12, pos:[36.35100, 139.00715], dist:498, type:'red',   title:'南 住宅街 入口',          detail:'📸 粗大ゴミ付近 ／ 1日前'},
+  // Zone 5: 650m+
+  {id:13, pos:[36.36230, 139.00715], dist:762, type:'red',   title:'北高崎駅 周辺',           detail:'📸 駅前ゴミ多数 ／ 3日前'},
+  {id:14, pos:[36.35545, 139.01610], dist:780, type:'red',   title:'東 大通り沿い',           detail:'📸 大型ゴミ ／ 1週間前'},
+  {id:15, pos:[36.34870, 139.00715], dist:745, type:'red',   title:'南 公園 付近',            detail:'📸 公園ゴミ多数 ／ 4日前'},
+];
+
+// [minUsers, radiusMeters, description]
+const RADIUS_STEPS = [
+  [1,   80,  'キャンパス内のみ'],
+  [3,  120,  '正門・東門エリア'],
+  [5,  160,  '大学周辺'],
+  [8,  200,  '近隣道路まで'],
+  [10, 240,  '環状線まで'],
+  [15, 320,  '周辺住宅街'],
+  [20, 400,  '公園・バス停まで'],
+  [30, 520,  '北高崎方面'],
+  [40, 650,  '広域エリア'],
+  [50, 820,  '高崎市街まで！'],
+];
+
+function calcRadius(u){ let r=RADIUS_STEPS[0][1]; for(const [n,rad] of RADIUS_STEPS){ if(u>=n) r=rad; } return r; }
+function getNextStep(u){ for(const s of RADIUS_STEPS){ if(u<s[0]) return s; } return null; }
+function getCurrentLabel(u){ let l=RADIUS_STEPS[0][2]; for(const [n,r,lb] of RADIUS_STEPS){ if(u>=n) l=lb; } return l; }
+function getNeededUsers(dist){ for(const [u,rad] of RADIUS_STEPS){ if(rad>=dist) return Math.max(0,u-state.userCount); } return 99; }
+
+let mainMap=null, reportMap=null;
+let pinMarkers=[], heatCircles=[];
+let rangeCircle=null, rangePulse=null;
+let showHeat=true, mapInited=false, reportMapInited=false;
+
+function createPinIcon(type,locked){
+  if(locked) return L.divIcon({html:`<div style="width:22px;height:22px;background:rgba(150,150,150,.82);border:2.5px solid #fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;box-shadow:0 2px 6px rgba(0,0,0,.2);">🔒</div>`,className:'',iconSize:[22,22],iconAnchor:[11,11]});
+  return L.divIcon({html:`<div style="width:18px;height:18px;background:${type==='red'?'#ef5a28':'#34991e'};border:2.5px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px rgba(0,0,0,.3);"></div>`,className:'',iconSize:[18,18],iconAnchor:[9,18]});
+}
+
+function initMainMap(){
+  if(mapInited) return; mapInited=true;
+  mainMap=L.map('map',{zoomControl:false,attributionControl:false}).setView(UNIV,17);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(mainMap);
+  L.control.attribution({prefix:false,position:'bottomleft'}).addTo(mainMap);
+  L.marker(UNIV,{icon:L.divIcon({html:`<div style="background:#1a6610;color:#fff;border-radius:8px;padding:4px 8px;font-size:9px;font-weight:800;white-space:nowrap;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.25);">🏫 高崎経済大学</div>`,className:'',iconAnchor:[62,8]})}).addTo(mainMap);
+  rangeCircle=L.circle(UNIV,{radius:calcRadius(state.userCount),color:'#34991e',fillColor:'#34991e',fillOpacity:.08,weight:2,dashArray:'7 4'}).addTo(mainMap);
+  updatePins();
+  updateOverlayUI();
+  setTimeout(()=>mainMap.invalidateSize(),100);
+}
+
+function updatePins(){
+  if(!mainMap) return;
+  const radius=calcRadius(state.userCount);
+  pinMarkers.forEach(m=>mainMap.removeLayer(m)); heatCircles.forEach(c=>mainMap.removeLayer(c));
+  pinMarkers=[]; heatCircles=[];
+  ALL_PINS.forEach(p=>{
+    const locked=p.dist>radius;
+    const m=L.marker(p.pos,{icon:createPinIcon(p.type,locked)}).addTo(mainMap);
+    pinMarkers.push(m);
+    m.on('click',()=>{
+      if(locked){ const need=getNeededUsers(p.dist); showToast(`🔒 範囲外です。あと${need}人増えると解放！`); return; }
+      document.getElementById('pin-loc-text').textContent=p.title;
+      document.getElementById('pin-detail').textContent=p.detail;
+      if(p.type==='red') showModal('pin-modal'); else showToast(`✅ ${p.title} — 回収済みです！`);
+    });
+    if(!locked && p.type==='red' && showHeat){
+      const c=L.circle(p.pos,{radius:35,color:'#ef5a28',fillColor:'#ef5a28',fillOpacity:.18,weight:0}).addTo(mainMap);
+      heatCircles.push(c);
+    }
+  });
+  document.getElementById('pin-count').textContent=ALL_PINS.filter(p=>p.type==='red'&&p.dist<=radius).length;
+}
+
+function updateOverlayUI(){
+  const u=state.userCount, r=calcRadius(u), next=getNextStep(u);
+  document.getElementById('ov-user-count').textContent=u;
+  document.getElementById('user-count-card').textContent=u;
+  document.getElementById('radius-val').textContent=r+'m';
+  document.getElementById('eb-radius-text').textContent=r+'m';
+  if(next){
+    const pct=Math.round((u/next[0])*100);
+    document.getElementById('ov-prog-fill').style.width=Math.min(pct,100)+'%';
+    document.getElementById('ov-next-label').textContent=`あと${next[0]-u}人で ${next[1]}mに拡大 🔓`;
+    document.getElementById('eb-next-text').textContent=`${next[0]}人で ${next[1]}m`;
+  } else {
+    document.getElementById('ov-prog-fill').style.width='100%';
+    document.getElementById('ov-next-label').textContent='最大範囲を達成！🎉';
+    document.getElementById('eb-next-text').textContent='最大範囲達成！';
+  }
+}
+
+function updateRangeCircle(withPulse){
+  const r=calcRadius(state.userCount);
+  if(!rangeCircle) return;
+  rangeCircle.setRadius(r);
+  if(withPulse && mainMap){
+    if(rangePulse) mainMap.removeLayer(rangePulse);
+    rangePulse=L.circle(UNIV,{radius:r,color:'#34991e',fillColor:'transparent',fillOpacity:0,weight:6,opacity:.8}).addTo(mainMap);
+    let op=0.8;
+    const t=setInterval(()=>{ op-=0.06; if(op<=0){clearInterval(t);mainMap.removeLayer(rangePulse);rangePulse=null;return;} rangePulse.setStyle({opacity:op}); },55);
+  }
+  updateOverlayUI();
+  updatePins();
+}
+
+function inviteUser(){
+  const prevRadius=calcRadius(state.userCount);
+  state.userCount++;
+  const newRadius=calcRadius(state.userCount);
+  const expanded=newRadius>prevRadius;
+  updateRangeCircle(expanded);
+  if(expanded){
+    showToast(`🎉 ${state.userCount}人達成！範囲が ${newRadius}mに広がった！`,false,true);
+    document.getElementById('mascot-text').textContent=`仲間が増えた！範囲が${newRadius}mに広がったよ🗺 新しいピンをチェックして！`;
+  } else {
+    const next=getNextStep(state.userCount);
+    showToast(`👥 ${state.userCount}人に！あと${next?next[0]-state.userCount:0}人で範囲拡大 🔓`);
+  }
+}
+
+function initReportMap(){
+  if(reportMapInited) return; reportMapInited=true;
+  reportMap=L.map('report-map',{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false}).setView(UNIV,18);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(reportMap);
+  L.marker([36.35655,139.00730],{icon:L.divIcon({html:`<div style="width:16px;height:16px;background:#34991e;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 6px rgba(52,153,30,.25);"></div>`,className:'',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(reportMap);
+  L.circle([36.35655,139.00730],{radius:20,color:'#34991e',fillColor:'#34991e',fillOpacity:.18,weight:1}).addTo(reportMap);
+  setTimeout(()=>reportMap.invalidateSize(),100);
+}
+
+function flyToUniv(){ if(mainMap) mainMap.flyTo(UNIV,17,{duration:1}); }
+function toggleHeat(){
+  showHeat=!showHeat;
+  document.getElementById('heat-btn').style.opacity=showHeat?'1':'0.4';
+  updatePins();
+  showToast(showHeat?'🔥 ヒートマップ表示中':'ヒートマップ非表示');
+}
+
+
+// ===== RENDER =====
+function render(){
+  const e = curEvo();
+  document.getElementById('home-chara').innerHTML = charaSVG(state.lvIdx,56);
+  document.getElementById('home-mascot').innerHTML = charaSVG(state.lvIdx,28);
+  document.getElementById('home-pt').textContent = state.pt;
+  document.getElementById('month-pt').textContent = state.pt;
+  document.getElementById('solo-pt').textContent = state.pt+'pt';
+  const icons=['🌱','⚔','🌟','👑'];
+  document.getElementById('solo-my-sub').textContent = `${icons[state.lvIdx]||'⭐'} ${e.name} Lv.${e.lv}`;
+  document.getElementById('king-notice').style.display = state.lvIdx>=3 ? 'flex':'none';
+  updateOverlayUI();
+  // profile
+  document.getElementById('prof-chara').innerHTML = charaSVG(state.lvIdx,70);
+  document.getElementById('prof-cname').textContent = e.name;
+  document.getElementById('prof-lv').textContent = `Lv.${e.lv} ／ たかし`;
+  document.getElementById('total-pt').textContent = state.pt;
+  document.getElementById('clean-count').textContent = state.cleanCount;
+  document.getElementById('report-count').textContent = state.reportCount;
+  const next = EVO[Math.min(state.lvIdx+1,3)];
+  const pct = state.lvIdx>=3 ? 100 : Math.round((state.pt-e.pts)/(next.pts-e.pts)*100);
+  document.getElementById('prof-prog').style.width = Math.min(pct,100)+'%';
+  document.getElementById('prof-prog-lbl').textContent = state.lvIdx>=3
+    ? '最高形態！ゴミルキングとして君臨せよ👑'
+    : `${state.pt}pt ／ ${next.pts}ptで「${next.name}」に進化！`;
+  document.getElementById('king-btn-wrap').style.display = state.lvIdx>=3 ? 'block':'none';
+  // evo row
+  const row = document.getElementById('evo-row'); row.innerHTML='';
+  EVO.forEach((ev,i)=>{
+    if(i>0){ const a=document.createElement('div'); a.className='evo-arr'; a.textContent='→'; row.appendChild(a); }
+    const item=document.createElement('div'); item.className='evo-item';
+    const face=document.createElement('div');
+    face.className='evo-face'+(i===state.lvIdx?' cur':i>state.lvIdx?' locked':'');
+    face.innerHTML=charaSVG(i,42);
+    const lbl=document.createElement('span');
+    lbl.className='evo-lbl'+(i===state.lvIdx?' cur':'');
+    lbl.innerHTML=i===state.lvIdx?`<b>${ev.name}</b><br>今ここ`:i<state.lvIdx?`${ev.name}✓`:`🔒${ev.pts}pt`;
+    item.appendChild(face); item.appendChild(lbl); row.appendChild(item);
+  });
+  // badges
+  if(state.cleanCount>=10) document.getElementById('b10').className='bchip';
+  if(state.lvIdx>=1) document.getElementById('blv2').className='bchip';
+  if(state.lvIdx>=2) document.getElementById('blv3').className='bchip';
+  if(state.lvIdx>=3) document.getElementById('blv4').className='bchip';
+  // king page
+  document.getElementById('king-chara').innerHTML = charaSVG(state.lvIdx,54);
+  document.getElementById('king-pt-now').textContent = state.pt+'pt';
+  document.getElementById('king-prog-fill').style.width = Math.min(state.pt,100)+'%';
+  document.getElementById('king-remain').textContent = state.pt>=100?'達成済み！👑':`あと${100-state.pt}pt！`;
+  const locked = state.lvIdx<3;
+  document.getElementById('king-locked').style.display = locked?'block':'none';
+  document.getElementById('king-unlocked').style.display = locked?'none':'block';
+  renderRules();
+}
+
+function renderRules(){
+  const list=document.getElementById('rules-list'); if(!list) return;
+  list.innerHTML='';
+  state.rules.forEach(r=>{
+    const d=document.createElement('div'); d.className='rule-card'+(r.mine?' mine':'');
+    d.innerHTML=`<div class="rule-icon" style="background:${r.mine?'#fef3c7':'var(--g5)'};">${r.icon}</div>
+      <div style="flex:1;">
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:2px;">
+          <span style="font-size:13px;font-weight:800;color:var(--text);">${r.name}</span>
+          <span class="rule-active-badge">有効中</span>
+          ${r.mine?'<span style="background:#fef3c7;color:#92400e;border-radius:20px;padding:2px 7px;font-size:9px;font-weight:800;">👑 あなた</span>':''}
+        </div>
+        <div style="font-size:11px;color:var(--sub);font-weight:600;line-height:1.4;">${r.desc}</div>
+        <div style="font-size:10px;color:var(--sub);margin-top:3px;font-weight:700;">📅 ${r.period}</div>
+      </div>`;
+    list.appendChild(d);
+  });
+  document.getElementById('rule-count').textContent = state.rules.length;
+  // king events in event page
+  const kev=document.getElementById('king-events-list'); if(!kev) return;
+  if(state.rules.length===0){ kev.innerHTML='<div style="font-size:12px;color:var(--sub);font-weight:600;margin-bottom:8px;">王のルールがまだ制定されていません。</div>'; return; }
+  kev.innerHTML=state.rules.map(r=>`
+    <div class="king-rule-ev">
+      <span style="font-size:20px;">${r.icon}</span>
+      <div><div style="font-size:12px;font-weight:900;color:#92400e;">${r.name} <span style="background:#fef3c7;color:#92400e;border-radius:20px;padding:1px 7px;font-size:9px;font-weight:800;">有効中</span></div>
+      <div style="font-size:11px;color:#b45309;font-weight:600;margin-top:2px;">${r.desc}</div>
+      <div style="font-size:10px;color:#d97706;margin-top:2px;font-weight:700;">📅 ${r.period}</div></div>
+    </div>`).join('');
+}
+
+// ===== NAVIGATION =====
+const ALL_PAGES=['home','report','profile','king','event','group'];
+function goPage(name){
+  ALL_PAGES.forEach(p=>document.getElementById('pg-'+p).classList.remove('active'));
+  ['home','report','profile','event','group'].forEach(n=>{ const el=document.getElementById('nav-'+n); if(el) el.classList.remove('on'); });
+  document.getElementById('pg-'+name).classList.add('active');
+  const nav=document.getElementById('nav-'+name);
+  if(nav) nav.classList.add('on');
+  else if(name==='king') document.getElementById('nav-profile').classList.add('on');
+  render();
+  // init maps lazily
+  if(name==='home') setTimeout(initMainMap, 50);
+  if(name==='report') setTimeout(initReportMap, 50);
+  // invalidate after transition
+  setTimeout(()=>{ if(mainMap && name==='home') mainMap.invalidateSize(); if(reportMap && name==='report') reportMap.invalidateSize(); },200);
+}
+
+// ===== REPORT =====
+function simulatePhoto(){
+  if(state.photoTaken) return; state.photoTaken=true;
+  const a=document.getElementById('photo-area');
+  a.innerHTML=`<div style="text-align:center;padding:14px;"><div style="font-size:28px;margin-bottom:5px;">🔍</div><div style="font-size:13px;font-weight:700;color:var(--blue);">AI解析中...</div></div>`;
+  setTimeout(()=>{
+    a.innerHTML=`<div style="text-align:center;padding:13px;"><div style="font-size:26px;margin-bottom:4px;">✅</div><div style="font-size:13px;font-weight:700;color:var(--g1);">ゴミ袋 約1.5袋分</div><div style="font-size:10px;color:var(--sub);margin-top:2px;">AI判定 → 2pt推奨</div></div>`;
+  },1000);
+}
+function selectType(t){
+  state.reportType=t;
+  document.getElementById('tb-report').className='type-btn'+(t==='report'?' sel':'');
+  document.getElementById('tb-clean').className='type-btn primary'+(t==='clean'?' sel':'');
+  document.getElementById('ai-section').style.display=t==='clean'?'block':'none';
+}
+function selectPt(n){
+  state.selectedPt=n;
+  for(let i=1;i<=3;i++) document.getElementById('po'+i).className='pt-o'+(i===n?' sel':'');
+  const msgs=['少し頑張った（1pt）','だいぶ頑張った（2pt）','すごすぎる！（3pt）'];
+  document.getElementById('ai-comment').textContent=`AIが「${msgs[n-1]}」と判定。変更もできます。`;
+}
+function submitReport(){
+  const add=state.reportType==='report'?0.5:state.selectedPt;
+  state.pt+=add; if(state.reportType==='clean') state.cleanCount++; else state.reportCount++;
+  const newIdx=getEvoIdx(state.pt); const evolved=newIdx>state.lvIdx; state.lvIdx=newIdx;
+  document.getElementById('success-pt').textContent=`＋${add}pt 獲得！`;
+  document.getElementById('success-msg').textContent=state.reportType==='report'?'レポートありがとう！誰かが拾いに来るよ🌿':'高崎がキレイになったよ🌿';
+  if(evolved){
+    document.getElementById('success-icon').textContent='⚡';
+    document.getElementById('success-title').textContent='進化した！';
+    document.getElementById('success-msg').textContent=`${EVO[newIdx].name}に進化！`;
+    const n=document.getElementById('evo-notice');
+    n.textContent=EVO[newIdx].bonusMsg||`「${EVO[newIdx].name}」に進化！`;
+    n.style.opacity='0'; setTimeout(()=>n.style.opacity='1',400);
+    const fl=document.getElementById('evo-flash'); fl.classList.add('show'); setTimeout(()=>fl.classList.remove('show'),600);
+  } else {
+    document.getElementById('evo-notice').style.opacity='0';
+    document.getElementById('success-icon').textContent='🎉';
+    document.getElementById('success-title').textContent='ありがとう！';
+  }
+  document.getElementById('success-overlay').classList.add('show');
+}
+function afterSubmit(){
+  document.getElementById('success-overlay').classList.remove('show');
+  state.photoTaken=false;
+  document.getElementById('photo-area').innerHTML=`<span style="font-size:32px;">📷</span><p style="font-size:13px;font-weight:700;color:var(--sub);">タップして撮影する</p>`;
+  selectPt(2); selectType('clean');
+  if(state.lvIdx===3){
+    const e=EVO[3];
+    document.getElementById('evo-modal-face').innerHTML=charaSVG(3,76);
+    document.getElementById('evo-modal-name').textContent=e.name;
+    document.getElementById('evo-modal-lv').textContent='Lv.4 — 最高形態に進化！';
+    const bx=document.getElementById('evo-modal-bonus'); bx.style.display='block';
+    document.getElementById('evo-modal-bonus-text').textContent=e.bonusMsg;
+    showModal('evo-modal'); return;
+  }
+  goPage('home'); showToast(`⭐ 合計${state.pt}pt！`);
+}
+function closeEvoModal(){ closeModal('evo-modal'); goPage('home'); showToast('👑 ゴミルキングとして君臨せよ！',true); }
+
+// ===== MAP PIN CLICK =====
+function clickPin(n){ document.getElementById('pin-loc-text').textContent=`Pin ${n}`; showModal('pin-modal'); }
+function goClean(){ closeModal('pin-modal'); goPage('report'); }
+
+// ===== EVENT =====
+function joinEvent(){
+  if(state.eventJoined) return; state.eventJoined=true; state.evCount++;
+  document.getElementById('ev-count').textContent=state.evCount;
+  document.getElementById('join-btn').textContent='✅ 参加済み！';
+  document.getElementById('join-btn').className='join-btn joined';
+  showToast('🎉 イベントに参加しました！ポイント2倍！');
+}
+
+// ===== GROUP =====
+function switchTab(name,el){
+  document.querySelectorAll('.rank-content').forEach(c=>c.classList.remove('on'));
+  document.querySelectorAll('.rtab').forEach(t=>t.classList.remove('on'));
+  document.getElementById('tab-'+name).classList.add('on'); el.classList.add('on');
+}
+function joinGroup(){ closeModal('grp-modal'); showToast('✅ グループに参加しました！'); }
+function createGroup(){ closeModal('grp-modal'); showToast('✨ グループを作成しました！'); }
+
+// ===== RULES =====
+const TYPE_ICONS={bonus:'📍',time:'⏰',item:'🗑',event:'🎯',penalty:'⚡'};
+function updatePreview(){
+  document.getElementById('preview-name').textContent=document.getElementById('rule-name').value||'（ルール名を入力）';
+  document.getElementById('preview-desc').textContent=document.getElementById('rule-desc').value||'（説明を入力）';
+}
+function addRule(){
+  const name=document.getElementById('rule-name').value.trim();
+  if(!name){ showToast('ルール名を入力してください'); return; }
+  state.rules.unshift({type:document.getElementById('rule-type').value,name,desc:document.getElementById('rule-desc').value||'詳細なし',period:document.getElementById('rule-period').value,mine:true,icon:TYPE_ICONS[document.getElementById('rule-type').value]||'👑'});
+  closeModal('rule-modal'); renderRules();
+  document.getElementById('rule-name').value=''; document.getElementById('rule-desc').value=''; updatePreview();
+  showToast('👑 ルールを全ユーザーに発令しました！',true);
+}
+
+// ===== DEBUG =====
+function debugKing(){
+  state.pt=100; state.cleanCount=30; state.lvIdx=getEvoIdx(state.pt); render();
+  document.getElementById('king-locked').style.display='none';
+  document.getElementById('king-unlocked').style.display='block';
+  document.getElementById('evo-modal-face').innerHTML=charaSVG(3,76);
+  document.getElementById('evo-modal-name').textContent=EVO[3].name;
+  document.getElementById('evo-modal-lv').textContent='Lv.4 — 最高形態に進化！';
+  document.getElementById('evo-modal-bonus').style.display='block';
+  document.getElementById('evo-modal-bonus-text').textContent=EVO[3].bonusMsg;
+  showModal('evo-modal');
+}
+
+// ===== MODAL =====
+function showModal(id){ document.getElementById(id).classList.add('show'); }
+function closeModal(id){ document.getElementById(id).classList.remove('show'); }
+
+// ===== TOAST =====
+let tT;
+function showToast(msg,isKing=false,isExpand=false){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.className='toast show'+(isKing?' king':isExpand?' expand':'');
+  clearTimeout(tT); tT=setTimeout(()=>t.classList.remove('show'),3500);
+}
+
+// ===== TIME =====
+function updateTime(){ const d=new Date(); document.getElementById('cur-time').textContent=`${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`; }
+setInterval(updateTime,10000); updateTime();
+
+// ===== INIT =====
+render();
+setTimeout(initMainMap, 300);
+</script>
+</body>
+</html>
